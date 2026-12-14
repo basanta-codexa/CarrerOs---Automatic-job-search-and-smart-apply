@@ -25,4 +25,6 @@ Run tests from `backend/`:
 
 ```powershell
 python -m pytest
+ruff check .
+ruff format --check .
 ```

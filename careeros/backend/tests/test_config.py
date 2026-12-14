@@ -46,7 +46,9 @@ def test_values_load_from_env_file(tmp_path, monkeypatch) -> None:
 def test_dotenv_is_ignored_but_example_template_is_trackable() -> None:
     gitignore_lines = {
         line.strip()
-        for line in (CAREEROS_ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
+        for line in (CAREEROS_ROOT / ".gitignore")
+        .read_text(encoding="utf-8")
+        .splitlines()
     }
 
     assert ".env" in gitignore_lines
@@ -56,7 +58,9 @@ def test_dotenv_is_ignored_but_example_template_is_trackable() -> None:
 def test_env_example_contains_only_placeholders() -> None:
     placeholders = {"", "careeros", "development", "info", "staging"}
     values = []
-    for line in (CAREEROS_ROOT / ".env.example").read_text(encoding="utf-8").splitlines():
+    for line in (
+        (CAREEROS_ROOT / ".env.example").read_text(encoding="utf-8").splitlines()
+    ):
         line = line.strip()
         if line and not line.startswith("#"):
             _, _, value = line.partition("=")

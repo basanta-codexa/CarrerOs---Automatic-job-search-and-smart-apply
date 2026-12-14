@@ -17,6 +17,7 @@ dependencies = [
 dev = [
     "httpx",
     "pytest",
+    "ruff",
 ]
 
 [tool.hatch.build.targets.wheel]
@@ -24,3 +25,10 @@ packages = ["app"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 88
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
