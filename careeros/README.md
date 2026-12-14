@@ -17,7 +17,9 @@ pip install -e "backend[dev]"
 uvicorn app.main:app --app-dir backend --reload
 ```
 
-`GET /health` returns `{"status": "ok"}`.
+`GET /health` returns `{"status": "ok"}`. Logs are structured JSON lines to stdout
+(timestamp, level, logger, message); level is set by `LOG_LEVEL` in `.env`
+(copy `.env.example` — real `.env` files are git-ignored).
 
 Run tests from `backend/`:
 
