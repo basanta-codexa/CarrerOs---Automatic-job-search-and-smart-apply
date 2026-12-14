@@ -1,0 +1,26 @@
+# CareerOS
+
+Human-supervised AI career agent: job discovery, explainable matching, evidence-backed tailored applications, human approval before submission.
+
+Master specification: `../CareerOS_Master_Architecture.md`
+
+## Status
+
+Phase 0 — engineering foundation (in progress, built in tiny verified steps).
+
+## Backend (current milestone)
+
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -e "backend[dev]"
+uvicorn app.main:app --app-dir backend --reload
+```
+
+`GET /health` returns `{"status": "ok"}`.
+
+Run tests from `backend/`:
+
+```powershell
+python -m pytest
+```
