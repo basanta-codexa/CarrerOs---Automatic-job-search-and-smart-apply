@@ -2,8 +2,6 @@
 
 Human-supervised AI career agent: job discovery, explainable matching, evidence-backed tailored applications, human approval before submission.
 
-Master specification: [`CareerOS_Master_Architecture.md`](CareerOS_Master_Architecture.md)
-
 ## Status
 
 Phase 0 — engineering foundation complete (built in tiny verified steps). Next: Phase 1 candidate domain models.
