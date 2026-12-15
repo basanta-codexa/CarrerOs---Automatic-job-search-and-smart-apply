@@ -1,3 +1,5 @@
+from datetime import date
+
 import pytest
 
 from app.domain.candidate import VerificationStatus
@@ -65,15 +67,76 @@ def test_missing_sections_yield_empty_draft_fields() -> None:
     assert profile.skills == []
 
 
-def test_projects_section_ignored_this_step() -> None:
+def test_projects_parsed_one_line_per_entry() -> None:
     profile = parse_candidate_profile(
         {
             "header": ["Basanta Example"],
-            "projects": ["Image classifier built with PyTorch."],
+            "projects": [
+                "Image classifier - Built with PyTorch",
+                "Object detection | CNN model",
+                "Standalone project",
+            ],
         }
     )
 
-    assert profile.projects == []
+    assert [(p.name, p.description) for p in profile.projects] == [
+        ("Image classifier", "Built with PyTorch"),
+        ("Object detection", "CNN model"),
+        ("Standalone project", ""),
+    ]
+    assert all(
+        p.verification_status == VerificationStatus.EXTRACTED_UNREVIEWED
+        for p in profile.projects
+    )
+
+
+def test_project_year_range_parsed() -> None:
+    profile = parse_candidate_profile(
+        {
+            "header": ["Basanta Example"],
+            "projects": ["Vision system (2023-2024)"],
+        }
+    )
+
+    project = profile.projects[0]
+    assert project.name == "Vision system"
+    assert project.start_date == date(2023, 1, 1)
+    assert project.end_date == date(2024, 12, 31)
+
+
+def test_experience_parsing_separators_and_unknown_org() -> None:
+    profile = parse_candidate_profile(
+        {
+            "header": ["Basanta Example"],
+            "experience": [
+                "ML Intern | Example Org (2024-2025)",
+                "Data Analyst at Data Co",
+                "Freelance",
+            ],
+        }
+    )
+
+    first, second, third = profile.experiences
+    assert (first.role, first.organization) == ("ML Intern", "Example Org")
+    assert first.start_date == date(2024, 1, 1)
+    assert first.end_date == date(2025, 12, 31)
+    assert (second.role, second.organization) == ("Data Analyst", "Data Co")
+    assert (third.role, third.organization) == ("Freelance", "Unknown")
+
+
+def test_education_parsing_degree_institution_and_unknown() -> None:
+    profile = parse_candidate_profile(
+        {
+            "header": ["Basanta Example"],
+            "education": ["B.Tech, Example University (2021-2025)", "High School"],
+        }
+    )
+
+    first, second = profile.education
+    assert (first.degree, first.institution) == ("B.Tech", "Example University")
+    assert first.start_date == date(2021, 1, 1)
+    assert first.end_date == date(2025, 12, 31)
+    assert (second.degree, second.institution) == ("High School", "Unknown")
 
 
 def test_missing_header_rejected() -> None:
