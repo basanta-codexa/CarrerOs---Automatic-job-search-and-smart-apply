@@ -7,9 +7,9 @@ Human-supervised AI career agent: job discovery, explainable matching, evidence-
 Phase 0 — engineering foundation complete. Phase 1 in progress: candidate domain
 models (`backend/app/domain/candidate.py`), resume text extraction
 (`backend/app/ingestion/text_extraction.py`), and section detection
-(`backend/app/ingestion/sections.py`), and parsing into a draft profile
-(`backend/app/ingestion/profile_parser.py`) done; next the end-to-end
-ingestion pipeline (file → draft profile).
+(`backend/app/ingestion/sections.py`), parsing into a draft profile
+(`backend/app/ingestion/profile_parser.py`), and the end-to-end pipeline
+(`backend/app/ingestion/pipeline.py`) done; next persistence.
 
 ## Backend (current milestone)
 
