@@ -11,6 +11,8 @@ dependencies = [
     "email-validator",
     "fastapi",
     "pydantic-settings",
+    "pymupdf",
+    "python-docx",
     "uvicorn",
 ]
 
