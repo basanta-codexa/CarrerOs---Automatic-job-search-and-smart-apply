@@ -1,3 +1,5 @@
+from typing import Annotated
+
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -15,6 +17,9 @@ from app.services.resume_upload import (
 
 router = APIRouter(prefix="/resumes", tags=["resumes"])
 
+SessionDep = Annotated[Session, Depends(get_session)]
+StorageDep = Annotated[LocalFileStorage, Depends(get_storage)]
+
 
 class ResumeUploadResponse(BaseModel):
     resume_id: int
@@ -28,9 +33,9 @@ class ResumeUploadResponse(BaseModel):
     response_model=ResumeUploadResponse,
 )
 async def upload_resume_file(
-    file: UploadFile = File(...),
-    session: Session = Depends(get_session),
-    storage: LocalFileStorage = Depends(get_storage),
+    file: Annotated[UploadFile, File()],
+    session: SessionDep,
+    storage: StorageDep,
 ) -> ResumeUploadResponse:
     data = await file.read(MAX_RESUME_BYTES + 1)
     try:
@@ -39,6 +44,7 @@ async def upload_resume_file(
             storage=storage,
             filename=file.filename or "",
             data=data,
+            max_bytes=MAX_RESUME_BYTES,
         )
     except UnsupportedResumeFileError as exc:
         raise HTTPException(status_code=415, detail=str(exc)) from exc

@@ -28,7 +28,9 @@ def extract_text(source: Path | str) -> str:
 
 
 def extract_pdf_text(path: Path) -> str:
-    with pymupdf.open(path) as document:
+    # Read bytes first so no file handle is left open on Windows if the PDF
+    # is corrupt and ``pymupdf.open`` raises.
+    with pymupdf.open(stream=path.read_bytes(), filetype="pdf") as document:
         pages = [page.get_text().strip() for page in document]
     text = "\n".join(page for page in pages if page)
     if not text:

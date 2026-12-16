@@ -79,6 +79,17 @@ def test_upload_corrupt_docx_returns_422(tmp_path) -> None:
     assert response.status_code == 422
 
 
+def test_upload_corrupt_pdf_returns_422(tmp_path) -> None:
+    client = TestClient(_make_app(tmp_path))
+
+    response = client.post(
+        "/api/v1/resumes/upload",
+        files={"file": ("resume.pdf", b"not a pdf", "application/pdf")},
+    )
+
+    assert response.status_code == 422
+
+
 def test_upload_too_large_returns_413(tmp_path, monkeypatch) -> None:
     import app.api.routes.resumes as resumes_module
 
