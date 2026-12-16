@@ -44,6 +44,9 @@ class LocalFileStorage:
     def path(self, key: str) -> Path:
         return self._path_for(key)
 
+    def delete(self, key: str) -> None:
+        self._path_for(key).unlink(missing_ok=True)
+
     def _path_for(self, key: str) -> Path:
         if not _KEY_RE.fullmatch(key):
             raise InvalidStorageKeyError(f"invalid storage key: {key!r}")
