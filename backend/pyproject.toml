@@ -13,6 +13,7 @@ dependencies = [
     "pydantic-settings",
     "pymupdf",
     "python-docx",
+    "sqlalchemy",
     "uvicorn",
 ]
 
