@@ -6,7 +6,7 @@ CAREEROS_ROOT = Path(__file__).resolve().parents[2]
 
 
 def _clear_env(monkeypatch) -> None:
-    for name in ("APP_NAME", "ENVIRONMENT", "LOG_LEVEL"):
+    for name in ("APP_NAME", "ENVIRONMENT", "LOG_LEVEL", "DATABASE_URL"):
         monkeypatch.delenv(name, raising=False)
 
 
@@ -18,18 +18,21 @@ def test_defaults_when_no_env_set(monkeypatch) -> None:
     assert settings.app_name == "CareerOS"
     assert settings.environment == "development"
     assert settings.log_level == "INFO"
+    assert settings.database_url == "sqlite+pysqlite:///./storage/careeros.db"
 
 
 def test_environment_variables_override_defaults(monkeypatch) -> None:
     monkeypatch.setenv("APP_NAME", "TestOS")
     monkeypatch.setenv("ENVIRONMENT", "staging")
     monkeypatch.setenv("LOG_LEVEL", "DEBUG")
+    monkeypatch.setenv("DATABASE_URL", "sqlite+pysqlite:///:memory:")
 
     settings = Settings(_env_file=None)
 
     assert settings.app_name == "TestOS"
     assert settings.environment == "staging"
     assert settings.log_level == "DEBUG"
+    assert settings.database_url == "sqlite+pysqlite:///:memory:"
 
 
 def test_values_load_from_env_file(tmp_path, monkeypatch) -> None:
@@ -56,7 +59,14 @@ def test_dotenv_is_ignored_but_example_template_is_trackable() -> None:
 
 
 def test_env_example_contains_only_placeholders() -> None:
-    placeholders = {"", "careeros", "development", "info", "staging"}
+    placeholders = {
+        "",
+        "careeros",
+        "development",
+        "info",
+        "staging",
+        "sqlite+pysqlite:///./storage/careeros.db",
+    }
     values = []
     for line in (
         (CAREEROS_ROOT / ".env.example").read_text(encoding="utf-8").splitlines()
