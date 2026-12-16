@@ -87,6 +87,14 @@ def test_end_date_before_start_rejected() -> None:
         )
 
 
+def test_education_and_experience_default_to_unreviewed() -> None:
+    education = Education(institution="Example University", degree="B.Tech")
+    experience = Experience(organization="Example Org", role="Intern")
+
+    assert education.verification_status == VerificationStatus.EXTRACTED_UNREVIEWED
+    assert experience.verification_status == VerificationStatus.EXTRACTED_UNREVIEWED
+
+
 def test_evidence_confidence_bounds() -> None:
     record = EvidenceRecord(
         claim="Built a classifier with PyTorch",

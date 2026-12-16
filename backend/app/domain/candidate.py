@@ -66,6 +66,7 @@ class Education(_DateRange):
     field_of_study: str | None = None
     graduation_status: str | None = None
     grade: str | None = None
+    verification_status: VerificationStatus = VerificationStatus.EXTRACTED_UNREVIEWED
 
 
 class Experience(_DateRange):
@@ -73,6 +74,7 @@ class Experience(_DateRange):
     role: _NonEmptyStr
     employment_type: str | None = None
     description: str = ""
+    verification_status: VerificationStatus = VerificationStatus.EXTRACTED_UNREVIEWED
 
 
 class EvidenceRecord(BaseModel):
