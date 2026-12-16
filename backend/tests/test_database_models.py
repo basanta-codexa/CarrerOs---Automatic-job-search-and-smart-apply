@@ -1,6 +1,6 @@
 from sqlalchemy import select
 
-from app.database.models import CandidateProfileRecord
+from app.database.models import CandidateProfileRecord, ResumeRecord
 from app.database.session import (
     create_db_engine,
     create_session_factory,
@@ -17,7 +17,29 @@ def test_init_db_creates_candidate_profiles_table() -> None:
         tables = connection.exec_driver_sql(
             "SELECT name FROM sqlite_master WHERE type='table'"
         ).scalars()
-        assert "candidate_profiles" in set(tables)
+        assert {"candidate_profiles", "resumes"} <= set(tables)
+
+
+def test_resume_record_roundtrip() -> None:
+    engine = create_db_engine("sqlite+pysqlite:///:memory:")
+    init_db(engine)
+    factory = create_session_factory(engine)
+
+    with session_scope(factory) as session:
+        session.add(
+            ResumeRecord(
+                file_key="a" * 32 + ".pdf",
+                file_hash="b" * 64,
+                file_type="pdf",
+            )
+        )
+
+    with session_scope(factory) as session:
+        record = session.scalars(select(ResumeRecord)).one()
+
+    assert record.file_type == "pdf"
+    assert record.is_original is True
+    assert record.created_at is not None
 
 
 def test_candidate_profile_record_roundtrip() -> None:
