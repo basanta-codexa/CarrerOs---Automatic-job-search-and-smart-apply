@@ -1,0 +1,40 @@
+from sqlalchemy import select
+
+from app.database.models import CandidateProfileRecord
+from app.database.session import (
+    create_db_engine,
+    create_session_factory,
+    init_db,
+    session_scope,
+)
+
+
+def test_init_db_creates_candidate_profiles_table() -> None:
+    engine = create_db_engine("sqlite+pysqlite:///:memory:")
+    init_db(engine)
+
+    with engine.connect() as connection:
+        tables = connection.exec_driver_sql(
+            "SELECT name FROM sqlite_master WHERE type='table'"
+        ).scalars()
+        assert "candidate_profiles" in set(tables)
+
+
+def test_candidate_profile_record_roundtrip() -> None:
+    engine = create_db_engine("sqlite+pysqlite:///:memory:")
+    init_db(engine)
+    factory = create_session_factory(engine)
+
+    with session_scope(factory) as session:
+        session.add(
+            CandidateProfileRecord(
+                profile_version=1, profile_json={"full_name": "Basanta"}
+            )
+        )
+
+    with session_scope(factory) as session:
+        record = session.scalars(select(CandidateProfileRecord)).one()
+
+    assert record.profile_version == 1
+    assert record.profile_json == {"full_name": "Basanta"}
+    assert record.created_at is not None

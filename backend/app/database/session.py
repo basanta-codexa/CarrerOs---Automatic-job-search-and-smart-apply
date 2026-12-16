@@ -29,6 +29,12 @@ def create_session_factory(engine: Engine) -> sessionmaker[Session]:
     return sessionmaker(bind=engine, expire_on_commit=False)
 
 
+def init_db(engine: Engine) -> None:
+    from app.database.models import Base
+
+    Base.metadata.create_all(engine)
+
+
 @contextmanager
 def session_scope(factory: sessionmaker[Session]) -> Iterator[Session]:
     """Yield a session, commit on success, roll back on error, always close."""
