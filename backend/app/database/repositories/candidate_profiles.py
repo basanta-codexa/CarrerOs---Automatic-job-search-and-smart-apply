@@ -35,3 +35,22 @@ class CandidateProfileRepository:
         if record is None:
             return None
         return CandidateProfile.model_validate(record.profile_json)
+
+    def get_version(self, version: int) -> CandidateProfile | None:
+        record = self._session.scalars(
+            select(CandidateProfileRecord).where(
+                CandidateProfileRecord.profile_version == version
+            )
+        ).first()
+        if record is None:
+            return None
+        return CandidateProfile.model_validate(record.profile_json)
+
+    def versions(self) -> list[int]:
+        return list(
+            self._session.scalars(
+                select(CandidateProfileRecord.profile_version).order_by(
+                    CandidateProfileRecord.profile_version
+                )
+            )
+        )

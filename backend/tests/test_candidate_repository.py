@@ -44,3 +44,22 @@ def test_save_and_latest_roundtrip(factory) -> None:
     assert (
         loaded.skills[0].verification_status == VerificationStatus.EXTRACTED_UNREVIEWED
     )
+
+
+def test_each_save_creates_next_version(factory) -> None:
+    with session_scope(factory) as session:
+        repo = CandidateProfileRepository(session)
+        repo.save(_profile())
+        updated = _profile().model_copy(update={"summary": "Updated summary"})
+        record = repo.save(updated)
+
+    assert record.profile_version == 2
+
+    with session_scope(factory) as session:
+        repo = CandidateProfileRepository(session)
+        assert repo.versions() == [1, 2]
+        assert repo.latest().profile_version == 2
+        assert repo.latest().summary == "Updated summary"
+        assert repo.get_version(1).profile_version == 1
+        assert repo.get_version(1).summary is None
+        assert repo.get_version(99) is None
