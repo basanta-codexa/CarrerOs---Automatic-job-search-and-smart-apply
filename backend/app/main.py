@@ -2,6 +2,7 @@ import logging
 
 from fastapi import FastAPI
 
+from app.api.routes.resumes import router as resumes_router
 from app.config import Settings, get_settings
 from app.database.session import create_db_engine, create_session_factory, init_db
 from app.logging_config import configure_logging
@@ -25,6 +26,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/health")
     def health() -> dict[str, str]:
         return {"status": "ok"}
+
+    app.include_router(resumes_router, prefix="/api/v1")
 
     logger.info("app started environment=%s", settings.environment)
     return app
