@@ -6,7 +6,13 @@ CAREEROS_ROOT = Path(__file__).resolve().parents[2]
 
 
 def _clear_env(monkeypatch) -> None:
-    for name in ("APP_NAME", "ENVIRONMENT", "LOG_LEVEL", "DATABASE_URL"):
+    for name in (
+        "APP_NAME",
+        "ENVIRONMENT",
+        "LOG_LEVEL",
+        "DATABASE_URL",
+        "STORAGE_PATH",
+    ):
         monkeypatch.delenv(name, raising=False)
 
 
@@ -66,6 +72,7 @@ def test_env_example_contains_only_placeholders() -> None:
         "info",
         "staging",
         "sqlite+pysqlite:///./storage/careeros.db",
+        "./storage/files",
     }
     values = []
     for line in (

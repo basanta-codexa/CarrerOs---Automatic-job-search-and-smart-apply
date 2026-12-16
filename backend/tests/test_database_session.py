@@ -29,6 +29,16 @@ def test_engine_connects() -> None:
         assert connection.exec_driver_sql("SELECT 1").scalar() == 1
 
 
+def test_file_sqlite_creates_parent_directory(tmp_path) -> None:
+    db_path = tmp_path / "nested" / "careeros.db"
+    engine = create_db_engine(f"sqlite+pysqlite:///{db_path.as_posix()}")
+
+    with engine.connect() as connection:
+        connection.exec_driver_sql("SELECT 1")
+
+    assert db_path.exists()
+
+
 def test_session_scope_commits_on_success() -> None:
     engine, factory = _setup()
 

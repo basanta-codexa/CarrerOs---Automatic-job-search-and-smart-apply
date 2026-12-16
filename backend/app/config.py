@@ -8,6 +8,7 @@ class Settings(BaseSettings):
     environment: str = "development"
     log_level: str = "INFO"
     database_url: str = "sqlite+pysqlite:///./storage/careeros.db"
+    storage_path: str = "./storage/files"
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
