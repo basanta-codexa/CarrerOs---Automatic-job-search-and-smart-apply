@@ -10,6 +10,7 @@ requires-python = ">=3.12"
 dependencies = [
     "email-validator",
     "fastapi",
+    "httpx",
     "pydantic-settings",
     "pymupdf",
     "python-docx",
@@ -20,7 +21,6 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = [
-    "httpx",
     "pytest",
     "ruff",
 ]

@@ -1,7 +1,8 @@
 from collections.abc import Sequence
 
-from app.domain.jobs import JobListing, SearchQuery, WorkMode
+from app.domain.jobs import JobListing, SearchQuery
 from app.integrations.job_sources.base import JobSource, SourceInfo
+from app.integrations.job_sources.filtering import filter_listings
 
 
 class FixtureJobSource(JobSource):
@@ -14,24 +15,4 @@ class FixtureJobSource(JobSource):
         )
 
     def search(self, query: SearchQuery) -> list[JobListing]:
-        matches: list[JobListing] = []
-        for listing in self._listings:
-            if not any(
-                title.lower() in listing.title.lower() for title in query.titles
-            ):
-                continue
-            if query.remote_only and listing.location.work_mode != WorkMode.REMOTE:
-                continue
-            if query.locations and not _location_matches(listing, query.locations):
-                continue
-            matches.append(listing)
-            if len(matches) >= query.limit:
-                break
-        return matches
-
-
-def _location_matches(listing: JobListing, locations: list[str]) -> bool:
-    haystack = " ".join(
-        part for part in (listing.location.city, listing.location.country) if part
-    ).lower()
-    return any(location.lower() in haystack for location in locations)
+        return filter_listings(self._listings, query)
