@@ -1,33 +1,76 @@
 # CareerOS
 
-Human-supervised AI career agent: job discovery, explainable matching, evidence-backed tailored applications, human approval before submission.
+AI-assisted job search tool that finds relevant jobs, explains how they match your profile,
+and prepares tailored applications. Nothing is submitted without your review and approval.
 
-## Status
+Early development. Resume ingestion, profile storage, and job board adapters are implemented.
+Matching and application workflows are in progress.
 
-Phase 0 — engineering foundation complete. Phase 1 in progress: candidate domain
-models (`backend/app/domain/candidate.py`), resume text extraction
-(`backend/app/ingestion/text_extraction.py`), and section detection
-(`backend/app/ingestion/sections.py`), parsing into a draft profile
-(`backend/app/ingestion/profile_parser.py`), and the end-to-end pipeline
-(`backend/app/ingestion/pipeline.py`) done; next persistence.
+## Requirements
 
-## Backend (current milestone)
+- Python 3.12+
+
+## Setup
 
 ```powershell
 python -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -e "backend[dev]"
+```
+
+Copy `.env.example` to `.env` if you want to change the defaults.
+
+Start the API:
+
+```powershell
 uvicorn app.main:app --app-dir backend --reload
 ```
 
-`GET /health` returns `{"status": "ok"}`. Logs are structured JSON lines to stdout
-(timestamp, level, logger, message); level is set by `LOG_LEVEL` in `.env`
-(copy `.env.example` — real `.env` files are git-ignored).
+The API runs at `http://127.0.0.1:8000`. `GET /health` returns `{"status": "ok"}`.
 
-Run tests from `backend/`:
+## Tests
+
+Run from `backend/`:
 
 ```powershell
 python -m pytest
 ruff check .
 ruff format --check .
+```
+
+## Configuration
+
+Settings are read from environment variables or `.env`.
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `APP_NAME` | `CareerOS` | Application name |
+| `ENVIRONMENT` | `development` | Environment name |
+| `LOG_LEVEL` | `INFO` | Log level |
+| `DATABASE_URL` | `sqlite+pysqlite:///./storage/careeros.db` | Database connection string |
+| `STORAGE_PATH` | `./storage/files` | Directory for uploaded resumes |
+
+Logs are written to stdout as one JSON object per line.
+
+## API
+
+| Method | Path | Description |
+| --- | --- | --- |
+| `GET` | `/health` | Health check |
+| `POST` | `/api/v1/resumes/upload` | Upload a PDF or DOCX resume (max 5 MB) and create a draft profile |
+| `GET` | `/api/v1/resumes` | List uploaded resumes |
+| `GET` | `/api/v1/profile` | Get the latest candidate profile |
+| `POST` | `/api/v1/profile/confirm` | Confirm all unreviewed profile claims |
+
+## Layout
+
+```text
+backend/app/
+  api/          HTTP routes and dependencies
+  database/     SQLAlchemy models, session, repositories
+  domain/       Pydantic domain models and pure logic
+  ingestion/    Resume text extraction, section splitting, parsing
+  integrations/ Job board adapters (Greenhouse, Lever, fixtures)
+  services/     File storage, resume upload, profile review
+backend/tests/  Unit and API tests
 ```
