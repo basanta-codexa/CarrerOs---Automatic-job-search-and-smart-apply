@@ -57,6 +57,32 @@ def test_upload_resume_returns_created_profile(tmp_path) -> None:
     )
 
 
+def test_list_resumes_empty(tmp_path) -> None:
+    client = TestClient(_make_app(tmp_path))
+
+    response = client.get("/api/v1/resumes")
+
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+def test_list_resumes_after_upload(tmp_path) -> None:
+    client = TestClient(_make_app(tmp_path))
+    client.post(
+        "/api/v1/resumes/upload",
+        files={"file": ("resume.docx", _resume_docx_bytes())},
+    )
+
+    response = client.get("/api/v1/resumes")
+
+    assert response.status_code == 200
+    [summary] = response.json()
+    assert summary["id"] == 1
+    assert summary["file_type"] == "docx"
+    assert summary["is_original"] is True
+    assert "file_key" not in summary
+
+
 def test_upload_unsupported_extension_returns_415(tmp_path) -> None:
     client = TestClient(_make_app(tmp_path))
 
