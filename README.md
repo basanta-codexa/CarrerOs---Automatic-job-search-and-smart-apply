@@ -3,8 +3,8 @@
 AI-assisted job search tool that finds relevant jobs, explains how they match your profile,
 and prepares tailored applications. Nothing is submitted without your review and approval.
 
-Early development. Resume ingestion, profile storage, and job board adapters are implemented.
-Matching and application workflows are in progress.
+Early development. Resume ingestion, profile storage, job discovery, and matching are implemented.
+Application preparation workflows are next.
 
 ## Requirements
 
@@ -61,6 +61,10 @@ Logs are written to stdout as one JSON object per line.
 | `GET` | `/api/v1/resumes` | List uploaded resumes |
 | `GET` | `/api/v1/profile` | Get the latest candidate profile |
 | `POST` | `/api/v1/profile/confirm` | Confirm all unreviewed profile claims |
+| `GET` | `/api/v1/jobs` | List discovered jobs |
+| `GET` | `/api/v1/jobs/{id}` | Get one job |
+| `POST` | `/api/v1/jobs/discover` | Run enabled job sources and store new listings |
+| `POST` | `/api/v1/jobs/{id}/match` | Match a job against the latest profile |
 
 ## Layout
 
