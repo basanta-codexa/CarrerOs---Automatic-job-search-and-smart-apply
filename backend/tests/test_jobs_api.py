@@ -85,3 +85,51 @@ def test_discover_unknown_source_type_skipped(tmp_path) -> None:
 
     assert response.status_code == 200
     assert response.json()["per_source"] == []
+
+
+def test_match_job_endpoint(tmp_path) -> None:
+    from app.database.repositories.candidate_profiles import (
+        CandidateProfileRepository,
+    )
+    from app.domain.candidate import (
+        CandidateProfile,
+        Skill,
+        VerificationStatus,
+    )
+
+    app = _make_app(tmp_path)
+    with session_scope(app.state.session_factory) as session:
+        JobSourceRepository(session).add(name="fixture", source_type="fixture")
+        DiscoveryService(session).discover(
+            [FixtureJobSource([_listing()])],
+            SearchQuery(titles=[""]),
+        )
+        CandidateProfileRepository(session).save(
+            CandidateProfile(
+                full_name="Basanta",
+                skills=[
+                    Skill(
+                        canonical_name="Python",
+                        verification_status=VerificationStatus.CANDIDATE_CONFIRMED,
+                    )
+                ],
+            )
+        )
+    client = TestClient(app)
+
+    response = client.post("/api/v1/jobs/1/match")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["title"] == "Machine Learning Engineer"
+    assert body["scoring_version"] == "matching-v1"
+    assert body["overall_score"] >= 0
+    assert "explanation" in body
+
+
+def test_match_job_endpoint_404s(tmp_path) -> None:
+    client = _seeded_client(tmp_path)
+
+    # Seeded client has a job but no profile.
+    assert client.post("/api/v1/jobs/1/match").status_code == 404
+    assert client.post("/api/v1/jobs/999/match").status_code == 404

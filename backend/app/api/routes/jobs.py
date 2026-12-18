@@ -5,9 +5,11 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_session
+from app.database.repositories.candidate_profiles import CandidateProfileRepository
 from app.database.repositories.job_sources import JobSourceRepository
 from app.database.repositories.jobs import JobRepository, listing_from_record
 from app.domain.jobs import JobListing, SearchQuery
+from app.domain.matching import MatchResult, match_job
 from app.domain.query_expansion import expand_titles
 from app.integrations.job_sources.factory import build_source
 from app.services.discovery import DiscoveryService
@@ -54,6 +56,17 @@ def get_job(job_id: int, session: SessionDep) -> JobListing:
     if record is None:
         raise HTTPException(status_code=404, detail="job not found")
     return listing_from_record(record)
+
+
+@router.post("/{job_id}/match", response_model=MatchResult)
+def match_stored_job(job_id: int, session: SessionDep) -> MatchResult:
+    record = JobRepository(session).get(job_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="job not found")
+    profile = CandidateProfileRepository(session).latest()
+    if profile is None:
+        raise HTTPException(status_code=404, detail="no candidate profile yet")
+    return match_job(profile, listing_from_record(record))
 
 
 @router.post("/discover", response_model=DiscoverResponse)
