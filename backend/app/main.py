@@ -2,6 +2,7 @@ import logging
 
 from fastapi import FastAPI
 
+from app.api.routes.jobs import router as jobs_router
 from app.api.routes.profile import router as profile_router
 from app.api.routes.resumes import router as resumes_router
 from app.config import Settings, get_settings
@@ -30,6 +31,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(resumes_router, prefix="/api/v1")
     app.include_router(profile_router, prefix="/api/v1")
+    app.include_router(jobs_router, prefix="/api/v1")
 
     logger.info("app started environment=%s", settings.environment)
     return app

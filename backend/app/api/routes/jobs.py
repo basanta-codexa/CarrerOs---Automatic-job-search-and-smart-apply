@@ -1,0 +1,96 @@
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+
+from app.api.deps import get_session
+from app.database.repositories.job_sources import JobSourceRepository
+from app.database.repositories.jobs import JobRepository, listing_from_record
+from app.domain.jobs import JobListing, SearchQuery
+from app.domain.query_expansion import expand_titles
+from app.integrations.job_sources.factory import build_source
+from app.services.discovery import DiscoveryService
+
+router = APIRouter(prefix="/jobs", tags=["jobs"])
+
+SessionDep = Annotated[Session, Depends(get_session)]
+
+
+class DiscoverRequest(BaseModel):
+    titles: list[str] = Field(min_length=1)
+    locations: list[str] = Field(default_factory=list)
+    remote_only: bool = False
+    limit: int = Field(default=50, ge=1, le=500)
+    source_names: list[str] | None = None
+
+
+class SourceStatsOut(BaseModel):
+    source_name: str
+    fetched: int
+    new: int
+    existing: int
+    duplicates_within_run: int
+    error: str | None = None
+
+
+class DiscoverResponse(BaseModel):
+    titles: list[str]
+    fetched: int
+    new: int
+    existing: int
+    errors: int
+    per_source: list[SourceStatsOut]
+
+
+@router.get("", response_model=list[JobListing])
+def list_jobs(session: SessionDep) -> list[JobListing]:
+    return [listing_from_record(record) for record in JobRepository(session).list()]
+
+
+@router.get("/{job_id}", response_model=JobListing)
+def get_job(job_id: int, session: SessionDep) -> JobListing:
+    record = JobRepository(session).get(job_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="job not found")
+    return listing_from_record(record)
+
+
+@router.post("/discover", response_model=DiscoverResponse)
+def discover_jobs(request: DiscoverRequest, session: SessionDep) -> DiscoverResponse:
+    titles = expand_titles(request.titles)
+    query = SearchQuery(
+        titles=titles,
+        locations=request.locations,
+        remote_only=request.remote_only,
+        limit=request.limit,
+    )
+
+    records = JobSourceRepository(session).list(enabled_only=True)
+    if request.source_names is not None:
+        wanted = set(request.source_names)
+        records = [record for record in records if record.name in wanted]
+
+    sources = [
+        source for record in records if (source := build_source(record)) is not None
+    ]
+    report = DiscoveryService(session).discover(sources, query)
+
+    return DiscoverResponse(
+        titles=titles,
+        fetched=report.fetched,
+        new=report.new,
+        existing=report.existing,
+        errors=report.errors,
+        per_source=[
+            SourceStatsOut(
+                source_name=stats.source_name,
+                fetched=stats.fetched,
+                new=stats.new,
+                existing=stats.existing,
+                duplicates_within_run=stats.duplicates_within_run,
+                error=stats.error,
+            )
+            for stats in report.per_source
+        ],
+    )

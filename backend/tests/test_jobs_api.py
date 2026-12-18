@@ -1,0 +1,87 @@
+from fastapi.testclient import TestClient
+
+from app.config import Settings
+from app.database.repositories.job_sources import JobSourceRepository
+from app.database.session import session_scope
+from app.domain.jobs import JobListing, SearchQuery
+from app.integrations.job_sources.fixture import FixtureJobSource
+from app.main import create_app
+from app.services.discovery import DiscoveryService
+
+
+def _make_app(tmp_path):
+    return create_app(
+        Settings(
+            _env_file=None,
+            database_url="sqlite+pysqlite:///:memory:",
+            storage_path=str(tmp_path / "files"),
+        )
+    )
+
+
+def _listing() -> JobListing:
+    return JobListing(
+        source="fixture",
+        external_id="1",
+        company="Example Co",
+        title="Machine Learning Engineer",
+        canonical_url="https://example.com/jobs/1",
+    )
+
+
+def _seeded_client(tmp_path) -> TestClient:
+    app = _make_app(tmp_path)
+    factory = app.state.session_factory
+    with session_scope(factory) as session:
+        JobSourceRepository(session).add(name="fixture", source_type="fixture")
+        DiscoveryService(session).discover(
+            [FixtureJobSource([_listing()])],
+            SearchQuery(titles=[""]),
+        )
+    return TestClient(app)
+
+
+def test_list_and_get_jobs(tmp_path) -> None:
+    client = _seeded_client(tmp_path)
+
+    listing = client.get("/api/v1/jobs")
+    assert listing.status_code == 200
+    assert [job["title"] for job in listing.json()] == ["Machine Learning Engineer"]
+
+    detail = client.get("/api/v1/jobs/1")
+    assert detail.status_code == 200
+    assert detail.json()["company"] == "Example Co"
+
+    assert client.get("/api/v1/jobs/999").status_code == 404
+
+
+def test_jobs_empty_initially(tmp_path) -> None:
+    client = TestClient(_make_app(tmp_path))
+
+    assert client.get("/api/v1/jobs").json() == []
+
+
+def test_discover_with_no_known_sources_returns_empty_report(tmp_path) -> None:
+    client = TestClient(_make_app(tmp_path))
+
+    response = client.post("/api/v1/jobs/discover", json={"titles": ["AI/ML Engineer"]})
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["fetched"] == 0
+    assert body["per_source"] == []
+    assert "machine learning engineer" in body["titles"]
+
+
+def test_discover_unknown_source_type_skipped(tmp_path) -> None:
+    app = _make_app(tmp_path)
+    with session_scope(app.state.session_factory) as session:
+        JobSourceRepository(session).add(
+            name="custom:thing", source_type="unknown_type"
+        )
+    client = TestClient(app)
+
+    response = client.post("/api/v1/jobs/discover", json={"titles": ["ML Engineer"]})
+
+    assert response.status_code == 200
+    assert response.json()["per_source"] == []
