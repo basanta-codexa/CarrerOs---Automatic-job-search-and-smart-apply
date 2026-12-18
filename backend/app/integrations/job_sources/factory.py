@@ -1,3 +1,6 @@
+from collections.abc import Mapping
+from typing import Any
+
 from app.database.models import JobSourceRecord
 from app.integrations.job_sources.ashby import AshbyJobSource
 from app.integrations.job_sources.base import JobSource
@@ -11,15 +14,29 @@ def build_source(record: JobSourceRecord) -> JobSource | None:
     """Build a live adapter from a registry row; None for unknown types."""
     if not record.enabled:
         return None
-    config = record.configuration or {}
-    if record.source_type == "greenhouse" and config.get("board_token"):
+    return build_source_from_config(
+        source_type=record.source_type,
+        configuration=record.configuration or {},
+        name=record.name,
+    )
+
+
+def build_source_from_config(
+    *,
+    source_type: str,
+    configuration: Mapping[str, Any],
+    name: str | None = None,
+) -> JobSource | None:
+    """Build an adapter from plain config; None if the type/config is unknown."""
+    config = configuration or {}
+    if source_type == "greenhouse" and config.get("board_token"):
         return GreenhouseJobSource(str(config["board_token"]))
-    if record.source_type == "lever" and config.get("site"):
+    if source_type == "lever" and config.get("site"):
         return LeverJobSource(str(config["site"]))
-    if record.source_type == "ashby" and config.get("board_name"):
+    if source_type == "ashby" and config.get("board_name"):
         return AshbyJobSource(str(config["board_name"]))
     if (
-        record.source_type == "generic_web"
+        source_type == "generic_web"
         and config.get("company")
         and config.get("careers_url")
     ):
@@ -27,6 +44,6 @@ def build_source(record: JobSourceRecord) -> JobSource | None:
             company=str(config["company"]),
             careers_url=str(config["careers_url"]),
             fetcher=PoliteFetcher(),
-            name=record.name,
+            name=name,
         )
     return None
