@@ -82,6 +82,10 @@ def match_job(
         for r in extracted.requirements
         if r.requirement_type == RequirementType.PREFERRED
     ]
+    # A skill mentioned in both segments counts once, as required.
+    required_names = {requirement.name for requirement in required}
+    preferred = [r for r in preferred if r.name not in required_names]
+    all_requirements = required + preferred
 
     required_units = _requirement_units(required)
     preferred_units = _requirement_units(preferred)
@@ -89,7 +93,7 @@ def match_job(
     strong: list[MatchedRequirement] = []
     missing: list[str] = []
     uncertain: list[str] = []
-    for requirement in required + preferred:
+    for requirement in all_requirements:
         refs = index.evidence_for(requirement.name)
         best = _best_weight(refs)
         if best >= 1.0:
@@ -101,7 +105,7 @@ def match_job(
             )
         elif best > 0:
             uncertain.append(requirement.name)
-        elif not _alternative_satisfied(requirement, required + preferred, index):
+        elif not _alternative_satisfied(requirement, all_requirements, index):
             missing.append(requirement.name)
 
     components: dict[str, float] = {}

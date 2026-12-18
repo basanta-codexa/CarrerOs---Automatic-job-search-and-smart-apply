@@ -94,6 +94,27 @@ def test_ineligible_job_still_explains_why() -> None:
     assert result.explanation.startswith("Recommendation: Not eligible")
 
 
+def test_duplicate_skill_across_segments_counted_once() -> None:
+    from app.domain.requirements import (
+        ExtractedRequirements,
+        JobRequirement,
+        RequirementType,
+    )
+
+    extracted = ExtractedRequirements(
+        requirements=[
+            JobRequirement(name="python", requirement_type=RequirementType.REQUIRED),
+            JobRequirement(name="python", requirement_type=RequirementType.PREFERRED),
+            JobRequirement(name="docker", requirement_type=RequirementType.PREFERRED),
+        ]
+    )
+    profile = CandidateProfile(full_name="Basanta", experience_level="fresher")
+
+    result = match_job(profile, _job(), extracted=extracted)
+
+    assert result.missing_requirements == ["python", "docker"]
+
+
 def test_component_scores_are_weighted_and_present() -> None:
     result = match_job(_strong_profile(), _job())
 
