@@ -70,7 +70,7 @@ def match_job(
 ) -> MatchResult:
     extracted = extracted or extract_requirements(listing)
     index = evidence_index or build_evidence_index(profile)
-    eligibility = evaluate_eligibility(profile, listing)
+    eligibility = evaluate_eligibility(profile, listing, extracted)
 
     required = [
         r

@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 
 from app.domain.candidate import CandidateProfile
 from app.domain.jobs import JobListing, JobStatus, Seniority, WorkMode
+from app.domain.requirements import ExtractedRequirements
 
 
 class EligibilityStatus(StrEnum):
@@ -49,7 +50,9 @@ def candidate_level(profile: CandidateProfile) -> Seniority:
 
 
 def evaluate_eligibility(
-    profile: CandidateProfile, listing: JobListing
+    profile: CandidateProfile,
+    listing: JobListing,
+    extracted: ExtractedRequirements | None = None,
 ) -> EligibilityResult:
     issues: list[EligibilityIssue] = []
 
@@ -62,7 +65,7 @@ def evaluate_eligibility(
             )
         )
 
-    issues.extend(_seniority_issues(profile, listing))
+    issues.extend(_seniority_issues(profile, listing, extracted))
     issues.extend(_location_issues(profile, listing))
     if listing.location.work_authorization_required:
         issues.append(
@@ -85,9 +88,13 @@ def evaluate_eligibility(
 
 
 def _seniority_issues(
-    profile: CandidateProfile, listing: JobListing
+    profile: CandidateProfile,
+    listing: JobListing,
+    extracted: ExtractedRequirements | None = None,
 ) -> list[EligibilityIssue]:
     job_level = listing.seniority
+    if extracted is not None and extracted.seniority != Seniority.UNKNOWN:
+        job_level = extracted.seniority
     if job_level == Seniority.UNKNOWN:
         return []
     level = candidate_level(profile)
