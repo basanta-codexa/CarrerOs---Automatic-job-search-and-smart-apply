@@ -77,6 +77,16 @@ class JobRepository:
     def get(self, job_id: int) -> JobRecord | None:
         return self._session.get(JobRecord, job_id)
 
+    def find_by_canonical_url(self, canonical_url: str) -> JobRecord | None:
+        return self._session.scalars(
+            select(JobRecord).where(JobRecord.canonical_url == canonical_url)
+        ).first()
+
+    def find_by_fingerprint(self, fingerprint: str) -> JobRecord | None:
+        return self._session.scalars(
+            select(JobRecord).where(JobRecord.fingerprint == fingerprint)
+        ).first()
+
     def find_by_source(self, source: str, external_id: str | None) -> JobRecord | None:
         if external_id is None:
             return None
