@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 
 from app.domain.candidate import CandidateProfile, VerificationStatus
 from app.domain.evidence import EvidenceIndex, build_evidence_index
+from app.domain.factuality import FactualityReport, validate_bullet_texts
 from app.domain.jobs import JobListing
 from app.domain.requirements import (
     ExtractedRequirements,
@@ -21,14 +22,7 @@ from app.domain.requirements import (
     extract_requirements,
 )
 from app.domain.skills import SKILL_TAXONOMY, canonical_skill
-
-APPROVED_STATUSES = frozenset(
-    {
-        VerificationStatus.CANDIDATE_CONFIRMED,
-        VerificationStatus.CANDIDATE_CORRECTED,
-        VerificationStatus.SOURCE_VERIFIED,
-    }
-)
+from app.domain.verification import is_approved
 
 
 class BulletKind(StrEnum):
@@ -56,14 +50,11 @@ class TailoringResult(BaseModel):
     gaps: list[str] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
     required_coverage: float = Field(default=0.0, ge=0.0, le=1.0)
+    factuality: FactualityReport = Field(default_factory=FactualityReport)
 
 
 _KIND_ORDER = {BulletKind.PROJECT: 0, BulletKind.EXPERIENCE: 1, BulletKind.EVIDENCE: 2}
 _SENTENCE_SPLIT = re.compile(r"(?<=[.;])\s+|\n+")
-
-
-def is_approved(status: VerificationStatus) -> bool:
-    return status in APPROVED_STATUSES
 
 
 def build_tailoring(
@@ -141,6 +132,7 @@ def build_tailoring(
             total_units=total_units,
         ),
         required_coverage=round(coverage, 3),
+        factuality=validate_bullet_texts([bullet.text for bullet in selected], profile),
     )
 
 
