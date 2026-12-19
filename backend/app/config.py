@@ -24,6 +24,12 @@ class Settings(BaseSettings):
     db_password: SecretStr | None = None
     db_sslmode: str | None = None
 
+    # Groq (OpenAI-compatible) powers AI-generated job search queries.
+    groq_api_key: SecretStr | None = Field(default=None, repr=False)
+    groq_model: str = "openai/gpt-oss-20b"
+    groq_api_base: str = "https://api.groq.com/openai/v1"
+    groq_timeout_seconds: float = 20.0
+
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     @model_validator(mode="after")
