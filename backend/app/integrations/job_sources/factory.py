@@ -8,6 +8,7 @@ from app.integrations.job_sources.generic_web import GenericWebJobSource
 from app.integrations.job_sources.greenhouse import GreenhouseJobSource
 from app.integrations.job_sources.http_fetching import PoliteFetcher
 from app.integrations.job_sources.lever import LeverJobSource
+from app.integrations.job_sources.smartrecruiters import SmartRecruitersJobSource
 
 
 def build_source(record: JobSourceRecord) -> JobSource | None:
@@ -37,6 +38,8 @@ def build_source_from_config(
         return LeverJobSource(str(config["site"]), company_name=display)
     if source_type == "ashby" and config.get("board_name"):
         return AshbyJobSource(str(config["board_name"]), company_name=display)
+    if source_type == "smartrecruiters" and config.get("company"):
+        return SmartRecruitersJobSource(str(config["company"]), company_name=display)
     if (
         source_type == "generic_web"
         and config.get("company")
