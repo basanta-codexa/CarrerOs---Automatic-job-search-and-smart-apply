@@ -68,16 +68,33 @@ Logs are written to stdout as one JSON object per line.
 | `GET` | `/api/v1/resumes` | List uploaded resumes |
 | `GET` | `/api/v1/profile` | Get the latest candidate profile |
 | `POST` | `/api/v1/profile/confirm` | Confirm all unreviewed profile claims |
-| `GET` | `/api/v1/jobs` | List discovered jobs |
+| `GET` | `/api/v1/jobs` | List discovered jobs, optionally filtered by `segment` (for example `startup`) |
 | `GET` | `/api/v1/jobs/{id}` | Get one job |
-| `POST` | `/api/v1/jobs/discover` | Run enabled job sources and store new listings |
+| `POST` | `/api/v1/jobs/discover` | Run enabled job sources and store new listings; accepts an optional `segment` filter |
 | `POST` | `/api/v1/jobs/{id}/match` | Match a job against the latest profile |
 | `POST` | `/api/v1/jobs/{id}/tailor` | Select confirmed evidence and render a reviewable resume draft |
+| `GET` | `/api/v1/job-sources` | List configured job sources with their segment and company name |
+| `POST` | `/api/v1/job-sources/seed` | Verify and register catalog sources for a segment (`{"segment": "startup"}`) |
 | `POST` | `/api/v1/applications` | Prepare a reviewable application for a job (`{"job_id": ...}`) |
 | `GET` | `/api/v1/applications` | List applications, optionally filtered by `job_id` or `status` |
 | `GET` | `/api/v1/applications/{id}` | Get one application |
 | `POST` | `/api/v1/applications/{id}/approve` | Approve the exact prepared resume for submission |
 | `POST` | `/api/v1/applications/{id}/reject` | Reject a prepared application with an optional reason |
+
+## Startup job sources
+
+Big-company boards rarely list junior or internship-friendly roles. CareerOS includes a
+curated catalog of startup boards on Greenhouse and Ashby, tagged with
+`segment: "startup"`:
+
+1. `POST /api/v1/job-sources/seed` with `{"segment": "startup"}` probes each board once
+   and registers only the ones that respond. Existing sources are skipped.
+2. `POST /api/v1/jobs/discover` with `{"titles": ["AI Engineer"], "segment": "startup"}`
+   searches only startup sources. Title expansion includes startup and AI-lab titles
+   such as "Member of Technical Staff", "Forward Deployed Engineer", and
+   "Research Engineer".
+3. `GET /api/v1/jobs?segment=startup` lists only startup roles. Startup sources are not
+   boosted in match scores; scores stay evidence-based.
 
 ## Layout
 
@@ -88,6 +105,6 @@ backend/app/
   domain/       Pydantic domain models and pure logic
   ingestion/    Resume text extraction, section splitting, parsing
   integrations/ Job board adapters (Greenhouse, Lever, Ashby, career pages)
-  services/     File storage, resume upload, profile review, discovery, applications
+  services/     File storage, resume upload, profile review, discovery, source seeding, applications
 backend/tests/  Unit and API tests
 ```
