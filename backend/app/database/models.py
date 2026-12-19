@@ -5,6 +5,8 @@ from sqlalchemy import (
     JSON,
     Boolean,
     DateTime,
+    Float,
+    ForeignKey,
     Integer,
     String,
     Text,
@@ -105,4 +107,55 @@ class JobSourceRecord(Base):
     )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False
+    )
+
+
+class ApplicationRecord(Base):
+    """A prepared application snapshot awaiting or holding human approval."""
+
+    __tablename__ = "applications"
+    __table_args__ = (
+        UniqueConstraint(
+            "job_id",
+            "profile_version",
+            "resume_sha256",
+            name="uq_applications_job_profile_resume",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    job_id: Mapped[int] = mapped_column(
+        ForeignKey("jobs.id"), nullable=False, index=True
+    )
+    profile_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    company: Mapped[str] = mapped_column(String(256), nullable=False)
+    title: Mapped[str] = mapped_column(String(256), nullable=False)
+    canonical_url: Mapped[str] = mapped_column(String(1024), nullable=False)
+    status: Mapped[str] = mapped_column(String(24), nullable=False)
+    overall_score: Mapped[float] = mapped_column(Float, nullable=False)
+    eligibility_status: Mapped[str] = mapped_column(String(24), nullable=False)
+    scoring_version: Mapped[str] = mapped_column(String(32), nullable=False)
+    required_coverage: Mapped[float] = mapped_column(Float, nullable=False)
+    payload_json: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    resume_markdown: Mapped[str] = mapped_column(Text, nullable=False)
+    resume_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
+    approved_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    approved_resume_sha256: Mapped[str | None] = mapped_column(
+        String(64), nullable=True
+    )
+    approval_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    rejected_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    rejection_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    submitted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
     )
