@@ -47,17 +47,26 @@ class DiscoverResponse(BaseModel):
     per_source: list[SourceStatsOut]
 
 
-@router.get("", response_model=list[JobListing])
-def list_jobs(session: SessionDep) -> list[JobListing]:
-    return [listing_from_record(record) for record in JobRepository(session).list()]
+class StoredJob(JobListing):
+    id: int
 
 
-@router.get("/{job_id}", response_model=JobListing)
-def get_job(job_id: int, session: SessionDep) -> JobListing:
+def _stored_job(record) -> StoredJob:
+    listing = listing_from_record(record)
+    return StoredJob(id=record.id, **listing.model_dump())
+
+
+@router.get("", response_model=list[StoredJob])
+def list_jobs(session: SessionDep) -> list[StoredJob]:
+    return [_stored_job(record) for record in JobRepository(session).list()]
+
+
+@router.get("/{job_id}", response_model=StoredJob)
+def get_job(job_id: int, session: SessionDep) -> StoredJob:
     record = JobRepository(session).get(job_id)
     if record is None:
         raise HTTPException(status_code=404, detail="job not found")
-    return listing_from_record(record)
+    return _stored_job(record)
 
 
 @router.post("/{job_id}/match", response_model=MatchResult)

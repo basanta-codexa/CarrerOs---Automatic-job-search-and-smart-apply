@@ -47,9 +47,11 @@ def test_list_and_get_jobs(tmp_path) -> None:
     listing = client.get("/api/v1/jobs")
     assert listing.status_code == 200
     assert [job["title"] for job in listing.json()] == ["Machine Learning Engineer"]
+    assert [job["id"] for job in listing.json()] == [1]
 
     detail = client.get("/api/v1/jobs/1")
     assert detail.status_code == 200
+    assert detail.json()["id"] == 1
     assert detail.json()["company"] == "Example Co"
 
     assert client.get("/api/v1/jobs/999").status_code == 404
