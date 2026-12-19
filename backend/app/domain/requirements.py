@@ -3,7 +3,8 @@
 Rule-based first pass: taxonomy phrase matching inside required/preferred
 segments of the description. "PyTorch or TensorFlow" becomes an
 alternative group satisfied by either skill - never both required.
-Seniority is detected from title keywords first, then description.
+Seniority comes from the title first; the description is only trusted for
+role-intent phrases and explicit experience thresholds.
 """
 
 import re
@@ -32,13 +33,81 @@ _PREFERRED_MARKERS = (
     "plus points",
 )
 
-_SENIOR_PATTERNS = (
-    (Seniority.LEAD, ("lead", "principal", "staff", "architect", "head of")),
-    (Seniority.SENIOR, ("senior",)),
-    (Seniority.JUNIOR, ("junior", "associate")),
+# Title markers are the strongest signal: a title describes the role itself.
+_TITLE_SENIORITY_PATTERNS = (
+    (
+        Seniority.LEAD,
+        ("lead", "principal", "staff", "architect", "head of", "director"),
+    ),
+    (Seniority.SENIOR, ("senior", "sr")),
+    (Seniority.JUNIOR, ("junior", "jr", "associate")),
     (
         Seniority.ENTRY_LEVEL,
-        ("entry level", "entry-level", "fresher", "graduate", "intern"),
+        (
+            "entry level",
+            "entry-level",
+            "fresher",
+            "graduate",
+            "intern",
+            "internship",
+            "trainee",
+        ),
+    ),
+)
+
+# Description markers must state something about *this* role. Bare words like
+# "lead" or "senior engineers" usually describe teammates, so only role-intent
+# phrases and explicit experience thresholds count here.
+_DESCRIPTION_SENIORITY_PATTERNS = (
+    (
+        Seniority.LEAD,
+        (
+            "senior level",
+            "senior-level",
+            "staff level",
+            "principal level",
+            "tech lead",
+            "team lead",
+            "engineering lead",
+            "lead engineer",
+            "principal engineer",
+            "staff engineer",
+            "head of engineering",
+            "engineering manager",
+            "10+ years",
+            "12+ years",
+        ),
+    ),
+    (
+        Seniority.SENIOR,
+        (
+            "senior level",
+            "senior-level",
+            "looking for a senior",
+            "seeking a senior",
+            "hiring a senior",
+            "5+ years",
+            "6+ years",
+            "7+ years",
+            "8+ years",
+            "minimum of 5 years",
+            "at least 5 years",
+            "minimum of 7 years",
+            "at least 7 years",
+        ),
+    ),
+    (
+        Seniority.ENTRY_LEVEL,
+        (
+            "entry level",
+            "entry-level",
+            "new grad",
+            "new graduate",
+            "recent graduate",
+            "0-1 years",
+            "0-2 years",
+            "no prior experience",
+        ),
     ),
 )
 
@@ -217,9 +286,22 @@ def _sentence_containing(spans: list[tuple[int, str]], char_pos: int) -> str:
 
 
 def _detect_seniority(listing: JobListing) -> Seniority:
-    for text in (listing.title, listing.description):
-        lowered = text.lower()
-        for seniority, keywords in _SENIOR_PATTERNS:
-            if any(keyword in lowered for keyword in keywords):
-                return seniority
+    """Title first, then only unambiguous description phrases.
+
+    Returns ``UNKNOWN`` when neither source is explicit; an unknown level is
+    safer than a wrong one, because a false senior signal blocks candidates.
+    """
+    for seniority, phrases in _TITLE_SENIORITY_PATTERNS:
+        if any(_contains_phrase(listing.title.lower(), phrase) for phrase in phrases):
+            return seniority
+    for seniority, phrases in _DESCRIPTION_SENIORITY_PATTERNS:
+        if any(
+            _contains_phrase(listing.description.lower(), phrase) for phrase in phrases
+        ):
+            return seniority
     return listing.seniority
+
+
+def _contains_phrase(lowered_text: str, phrase: str) -> bool:
+    inner = r"\s+".join(re.escape(part) for part in phrase.lower().split())
+    return re.search(rf"(?<![a-z0-9]){inner}(?![a-z0-9])", lowered_text) is not None

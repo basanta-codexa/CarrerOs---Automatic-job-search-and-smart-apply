@@ -50,7 +50,10 @@ def test_seniority_from_title() -> None:
 
 def test_seniority_from_description_and_listing_fallback() -> None:
     senior = _listing().model_copy(
-        update={"title": "Machine Learning Engineer", "description": "Senior role."}
+        update={
+            "title": "Machine Learning Engineer",
+            "description": "We are looking for a senior machine learning engineer.",
+        }
     )
     assert extract_requirements(senior).seniority == Seniority.SENIOR
 
@@ -58,6 +61,62 @@ def test_seniority_from_description_and_listing_fallback() -> None:
         update={"title": "Machine Learning Engineer", "description": "Build models."}
     )
     assert extract_requirements(plain).seniority == Seniority.UNKNOWN
+
+
+def test_experience_threshold_in_description_sets_seniority() -> None:
+    job = _listing().model_copy(
+        update={
+            "title": "Machine Learning Engineer",
+            "description": "You have 5+ years of production ML experience.",
+        }
+    )
+
+    assert extract_requirements(job).seniority == Seniority.SENIOR
+
+
+def test_entry_level_phrases_in_description() -> None:
+    job = _listing().model_copy(
+        update={
+            "title": "Machine Learning Engineer",
+            "description": "This is a new grad position for 2027.",
+        }
+    )
+
+    assert extract_requirements(job).seniority == Seniority.ENTRY_LEVEL
+
+
+def test_lead_words_in_description_do_not_upgrade_a_plain_title() -> None:
+    # Regression from a live Airbnb listing: "Machine Learning Engineer,
+    # Assistance Engineering" whose body says "lead the design" and mentions
+    # "senior engineers" as teammates.
+    job = _listing().model_copy(
+        update={
+            "title": "Machine Learning Engineer, Assistance Engineering",
+            "description": (
+                "You will lead the design of new systems and partner with "
+                "senior engineers across the org."
+            ),
+        }
+    )
+
+    assert extract_requirements(job).seniority == Seniority.UNKNOWN
+
+
+def test_title_markers_win_over_description() -> None:
+    job = _listing().model_copy(
+        update={
+            "title": "Senior Machine Learning Engineer",
+            "description": "This is an entry level role for new grads.",
+        }
+    )
+
+    assert extract_requirements(job).seniority == Seniority.SENIOR
+
+
+def test_lead_titles_are_detected() -> None:
+    for title in ("Staff ML Engineer", "Principal Data Scientist", "Tech Lead, ML"):
+        job = _listing().model_copy(update={"title": title})
+        assert extract_requirements(job).seniority == Seniority.LEAD
 
 
 def test_empty_description_records_uncertainty() -> None:
