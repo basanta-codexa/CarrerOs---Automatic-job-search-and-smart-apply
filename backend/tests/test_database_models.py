@@ -1,6 +1,8 @@
 from sqlalchemy import select
+from sqlalchemy.dialects import postgresql
+from sqlalchemy.schema import CreateTable
 
-from app.database.models import CandidateProfileRecord, ResumeRecord
+from app.database.models import CandidateProfileRecord, JobRecord, ResumeRecord
 from app.database.session import (
     create_db_engine,
     create_session_factory,
@@ -18,6 +20,13 @@ def test_init_db_creates_candidate_profiles_table() -> None:
             "SELECT name FROM sqlite_master WHERE type='table'"
         ).scalars()
         assert {"candidate_profiles", "resumes"} <= set(tables)
+
+
+def test_job_location_columns_store_multi_city_strings_on_postgres() -> None:
+    ddl = str(CreateTable(JobRecord.__table__).compile(dialect=postgresql.dialect()))
+
+    assert "city TEXT" in ddl
+    assert "country TEXT" in ddl
 
 
 def test_resume_record_roundtrip() -> None:
