@@ -43,6 +43,7 @@ class AshbyJobSource(JobSource):
         self,
         board_name: str,
         *,
+        company_name: str | None = None,
         client: httpx.Client | None = None,
         timeout: float = 15.0,
     ) -> None:
@@ -50,6 +51,7 @@ class AshbyJobSource(JobSource):
         if not name:
             raise ValueError("board_name is required")
         self._board_name = name
+        self._company = (company_name or "").strip() or name
         self._client = client or httpx.Client(timeout=timeout)
         self.info = SourceInfo(
             name=f"ashby:{name}",
@@ -69,10 +71,15 @@ class AshbyJobSource(JobSource):
             payload = response.json()
         except ValueError as exc:
             raise JobSourceParseError("ashby response was not JSON") from exc
-        return filter_listings(parse_ashby_jobs(payload, self._board_name), query)
+        return filter_listings(
+            parse_ashby_jobs(payload, self._board_name, company_name=self._company),
+            query,
+        )
 
 
-def parse_ashby_jobs(payload: Any, board_name: str) -> list[JobListing]:
+def parse_ashby_jobs(
+    payload: Any, board_name: str, *, company_name: str | None = None
+) -> list[JobListing]:
     if not isinstance(payload, dict) or not isinstance(payload.get("jobs"), list):
         raise JobSourceParseError("ashby payload is missing a 'jobs' list")
 
@@ -92,7 +99,7 @@ def parse_ashby_jobs(payload: Any, board_name: str) -> list[JobListing]:
             JobListing(
                 source=f"ashby:{board_name}",
                 external_id=raw.get("id"),
-                company=board_name,
+                company=company_name or board_name,
                 title=title,
                 description=_description(raw),
                 canonical_url=url,

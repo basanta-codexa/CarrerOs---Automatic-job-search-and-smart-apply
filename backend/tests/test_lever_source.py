@@ -81,3 +81,12 @@ def test_http_error_raises_fetch_error() -> None:
 def test_blank_site_rejected() -> None:
     with pytest.raises(ValueError):
         LeverJobSource("  ")
+
+
+def test_company_name_override_replaces_site_in_listings() -> None:
+    source = LeverJobSource("acme", company_name="Acme, Inc.", client=_client(PAYLOAD))
+
+    listings = source.search(SearchQuery(titles=["engineer"]))
+
+    assert listings
+    assert all(listing.company == "Acme, Inc." for listing in listings)

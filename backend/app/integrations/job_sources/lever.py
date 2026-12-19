@@ -42,6 +42,7 @@ class LeverJobSource(JobSource):
         self,
         site: str,
         *,
+        company_name: str | None = None,
         client: httpx.Client | None = None,
         timeout: float = 15.0,
     ) -> None:
@@ -49,6 +50,7 @@ class LeverJobSource(JobSource):
         if not site_name:
             raise ValueError("site is required")
         self._site = site_name
+        self._company = (company_name or "").strip() or site_name
         self._client = client or httpx.Client(timeout=timeout)
         self.info = SourceInfo(
             name=f"lever:{site_name}",
@@ -70,10 +72,15 @@ class LeverJobSource(JobSource):
             payload = response.json()
         except ValueError as exc:
             raise JobSourceParseError("lever response was not JSON") from exc
-        return filter_listings(parse_lever_postings(payload, self._site), query)
+        return filter_listings(
+            parse_lever_postings(payload, self._site, company_name=self._company),
+            query,
+        )
 
 
-def parse_lever_postings(payload: Any, site: str) -> list[JobListing]:
+def parse_lever_postings(
+    payload: Any, site: str, *, company_name: str | None = None
+) -> list[JobListing]:
     if not isinstance(payload, list):
         raise JobSourceParseError("lever payload was not a list of postings")
 
@@ -95,7 +102,7 @@ def parse_lever_postings(payload: Any, site: str) -> list[JobListing]:
             JobListing(
                 source=f"lever:{site}",
                 external_id=raw.get("id"),
-                company=site,
+                company=company_name or site,
                 title=title,
                 description=_description(raw),
                 canonical_url=hosted_url,

@@ -30,6 +30,7 @@ class GreenhouseJobSource(JobSource):
         self,
         board_token: str,
         *,
+        company_name: str | None = None,
         client: httpx.Client | None = None,
         timeout: float = 15.0,
     ) -> None:
@@ -37,6 +38,7 @@ class GreenhouseJobSource(JobSource):
         if not token:
             raise ValueError("board_token is required")
         self._board_token = token
+        self._company = (company_name or "").strip() or token
         self._client = client or httpx.Client(timeout=timeout)
         self.info = SourceInfo(
             name=f"greenhouse:{token}",
@@ -61,12 +63,17 @@ class GreenhouseJobSource(JobSource):
             payload = response.json()
         except ValueError as exc:
             raise JobSourceParseError("greenhouse response was not JSON") from exc
-        listings = parse_greenhouse_jobs(payload, self._board_token)
+        listings = parse_greenhouse_jobs(
+            payload, self._board_token, company_name=self._company
+        )
         return filter_listings(listings, query)
 
 
 def parse_greenhouse_jobs(
-    payload: dict[str, Any], board_token: str
+    payload: dict[str, Any],
+    board_token: str,
+    *,
+    company_name: str | None = None,
 ) -> list[JobListing]:
     jobs = payload.get("jobs")
     if not isinstance(jobs, list):
@@ -91,7 +98,7 @@ def parse_greenhouse_jobs(
             JobListing(
                 source=f"greenhouse:{board_token}",
                 external_id=raw.get("id"),
-                company=board_token,
+                company=company_name or board_token,
                 title=title,
                 description=_html_to_text(raw.get("content")),
                 canonical_url=absolute_url,

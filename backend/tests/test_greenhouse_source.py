@@ -93,3 +93,15 @@ def test_network_error_raises_fetch_error() -> None:
 def test_blank_board_token_rejected() -> None:
     with pytest.raises(ValueError):
         GreenhouseJobSource("   ")
+
+
+def test_company_name_override_replaces_token_in_listings() -> None:
+    source = GreenhouseJobSource(
+        "acme", company_name="Acme, Inc.", client=_client(PAYLOAD)
+    )
+
+    listings = source.search(SearchQuery(titles=["engineer"]))
+
+    assert listings
+    assert all(listing.company == "Acme, Inc." for listing in listings)
+    assert parse_greenhouse_jobs(PAYLOAD, "acme")[0].company == "acme"

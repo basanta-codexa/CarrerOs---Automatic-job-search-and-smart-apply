@@ -29,12 +29,14 @@ def build_source_from_config(
 ) -> JobSource | None:
     """Build an adapter from plain config; None if the type/config is unknown."""
     config = configuration or {}
+    company_name = config.get("company_name")
+    display = str(company_name) if company_name else None
     if source_type == "greenhouse" and config.get("board_token"):
-        return GreenhouseJobSource(str(config["board_token"]))
+        return GreenhouseJobSource(str(config["board_token"]), company_name=display)
     if source_type == "lever" and config.get("site"):
-        return LeverJobSource(str(config["site"]))
+        return LeverJobSource(str(config["site"]), company_name=display)
     if source_type == "ashby" and config.get("board_name"):
-        return AshbyJobSource(str(config["board_name"]))
+        return AshbyJobSource(str(config["board_name"]), company_name=display)
     if (
         source_type == "generic_web"
         and config.get("company")
