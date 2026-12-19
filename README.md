@@ -3,9 +3,10 @@
 AI-assisted job search tool that finds relevant jobs, explains how they match your profile,
 and prepares tailored applications. Nothing is submitted without your review and approval.
 
-Early development. Resume ingestion, profile storage, job discovery, matching, and
-evidence-backed resume tailoring are implemented. Application preparation and approval
-workflows are next.
+Early development. Resume ingestion, profile storage, job discovery, matching,
+evidence-backed resume tailoring, and application preparation with human approval are
+implemented. Automatic submission is not implemented; approval is required before any
+submission can happen.
 
 ## Requirements
 
@@ -72,6 +73,11 @@ Logs are written to stdout as one JSON object per line.
 | `POST` | `/api/v1/jobs/discover` | Run enabled job sources and store new listings |
 | `POST` | `/api/v1/jobs/{id}/match` | Match a job against the latest profile |
 | `POST` | `/api/v1/jobs/{id}/tailor` | Select confirmed evidence and render a reviewable resume draft |
+| `POST` | `/api/v1/applications` | Prepare a reviewable application for a job (`{"job_id": ...}`) |
+| `GET` | `/api/v1/applications` | List applications, optionally filtered by `job_id` or `status` |
+| `GET` | `/api/v1/applications/{id}` | Get one application |
+| `POST` | `/api/v1/applications/{id}/approve` | Approve the exact prepared resume for submission |
+| `POST` | `/api/v1/applications/{id}/reject` | Reject a prepared application with an optional reason |
 
 ## Layout
 
@@ -82,6 +88,6 @@ backend/app/
   domain/       Pydantic domain models and pure logic
   ingestion/    Resume text extraction, section splitting, parsing
   integrations/ Job board adapters (Greenhouse, Lever, Ashby, career pages)
-  services/     File storage, resume upload, profile review, discovery
+  services/     File storage, resume upload, profile review, discovery, applications
 backend/tests/  Unit and API tests
 ```
