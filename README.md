@@ -3,8 +3,9 @@
 AI-assisted job search tool that finds relevant jobs, explains how they match your profile,
 and prepares tailored applications. Nothing is submitted without your review and approval.
 
-Early development. Resume ingestion, profile storage, job discovery, and matching are implemented.
-Application preparation workflows are next.
+Early development. Resume ingestion, profile storage, job discovery, matching, and
+evidence-backed resume tailoring are implemented. Application preparation and approval
+workflows are next.
 
 ## Requirements
 
@@ -52,6 +53,9 @@ Settings are read from environment variables or `.env`.
 | `DATABASE_URL` | `sqlite+pysqlite:///./storage/careeros.db` | Database connection string |
 | `STORAGE_PATH` | `./storage/files` | Directory for uploaded resumes |
 
+To use Postgres, set `DB_HOST`, `DB_NAME`, and `DB_USER` (plus optional `DB_PORT`,
+`DB_PASSWORD`, `DB_SSLMODE`); these take precedence over `DATABASE_URL`.
+
 Logs are written to stdout as one JSON object per line.
 
 ## API
@@ -67,6 +71,7 @@ Logs are written to stdout as one JSON object per line.
 | `GET` | `/api/v1/jobs/{id}` | Get one job |
 | `POST` | `/api/v1/jobs/discover` | Run enabled job sources and store new listings |
 | `POST` | `/api/v1/jobs/{id}/match` | Match a job against the latest profile |
+| `POST` | `/api/v1/jobs/{id}/tailor` | Select confirmed evidence and render a reviewable resume draft |
 
 ## Layout
 
@@ -76,7 +81,7 @@ backend/app/
   database/     SQLAlchemy models, session, repositories
   domain/       Pydantic domain models and pure logic
   ingestion/    Resume text extraction, section splitting, parsing
-  integrations/ Job board adapters (Greenhouse, Lever, fixtures)
-  services/     File storage, resume upload, profile review
+  integrations/ Job board adapters (Greenhouse, Lever, Ashby, career pages)
+  services/     File storage, resume upload, profile review, discovery
 backend/tests/  Unit and API tests
 ```
