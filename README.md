@@ -5,8 +5,9 @@ and prepares tailored applications. Nothing is submitted without your review and
 
 Early development. Resume ingestion, profile storage, job discovery, matching,
 evidence-backed resume tailoring, and application preparation with human approval are
-implemented. Automatic submission is not implemented; approval is required before any
-submission can happen.
+implemented. Job search can run automatically across startup, MNC, and service-based
+company boards, using Groq to plan search titles from your profile. Automatic
+submission is not implemented; approval is required before any submission can happen.
 
 ## Requirements
 
@@ -53,6 +54,10 @@ Settings are read from environment variables or `.env`.
 | `LOG_LEVEL` | `INFO` | Log level |
 | `DATABASE_URL` | `sqlite+pysqlite:///./storage/careeros.db` | Database connection string |
 | `STORAGE_PATH` | `./storage/files` | Directory for uploaded resumes |
+| `GROQ_API_KEY` | unset | Groq key for AI-planned search titles (never logged) |
+| `GROQ_MODEL` | `openai/gpt-oss-20b` | Groq chat model used for query planning |
+| `GROQ_API_BASE` | `https://api.groq.com/openai/v1` | Groq OpenAI-compatible endpoint |
+| `GROQ_TIMEOUT_SECONDS` | `20` | Groq request timeout |
 
 To use Postgres, set `DB_HOST`, `DB_NAME`, and `DB_USER` (plus optional `DB_PORT`,
 `DB_PASSWORD`, `DB_SSLMODE`); these take precedence over `DATABASE_URL`.
@@ -68,33 +73,56 @@ Logs are written to stdout as one JSON object per line.
 | `GET` | `/api/v1/resumes` | List uploaded resumes |
 | `GET` | `/api/v1/profile` | Get the latest candidate profile |
 | `POST` | `/api/v1/profile/confirm` | Confirm all unreviewed profile claims |
-| `GET` | `/api/v1/jobs` | List discovered jobs, optionally filtered by `segment` (for example `startup`) |
+| `GET` | `/api/v1/jobs` | List discovered jobs, optionally filtered by `segment` (`startup`, `mnc`, `service_based`) |
 | `GET` | `/api/v1/jobs/{id}` | Get one job |
+| `POST` | `/api/v1/jobs/smart-search` | Automated search: plan titles with Groq, seed all segments, then discover |
 | `POST` | `/api/v1/jobs/discover` | Run enabled job sources and store new listings; accepts an optional `segment` filter |
 | `POST` | `/api/v1/jobs/{id}/match` | Match a job against the latest profile |
 | `POST` | `/api/v1/jobs/{id}/tailor` | Select confirmed evidence and render a reviewable resume draft |
 | `GET` | `/api/v1/job-sources` | List configured job sources with their segment and company name |
-| `POST` | `/api/v1/job-sources/seed` | Verify and register catalog sources for a segment (`{"segment": "startup"}`) |
+| `POST` | `/api/v1/job-sources/seed` | Verify and register catalog sources (`{"segment": "startup"}`, `mnc`, `service_based`, or `all`; default `all`) |
 | `POST` | `/api/v1/applications` | Prepare a reviewable application for a job (`{"job_id": ...}`) |
 | `GET` | `/api/v1/applications` | List applications, optionally filtered by `job_id` or `status` |
 | `GET` | `/api/v1/applications/{id}` | Get one application |
 | `POST` | `/api/v1/applications/{id}/approve` | Approve the exact prepared resume for submission |
 | `POST` | `/api/v1/applications/{id}/reject` | Reject a prepared application with an optional reason |
 
-## Startup job sources
+## Job sources and smart search
 
-Big-company boards rarely list junior or internship-friendly roles. CareerOS includes a
-curated catalog of startup boards on Greenhouse and Ashby, tagged with
-`segment: "startup"`:
+CareerOS ships a curated catalog of verified public job boards, tagged by company
+segment:
 
-1. `POST /api/v1/job-sources/seed` with `{"segment": "startup"}` probes each board once
-   and registers only the ones that respond. Existing sources are skipped.
-2. `POST /api/v1/jobs/discover` with `{"titles": ["AI Engineer"], "segment": "startup"}`
-   searches only startup sources. Title expansion includes startup and AI-lab titles
-   such as "Member of Technical Staff", "Forward Deployed Engineer", and
-   "Research Engineer".
-3. `GET /api/v1/jobs?segment=startup` lists only startup roles. Startup sources are not
-   boosted in match scores; scores stay evidence-based.
+- `startup` - early-stage and AI-lab startups (Greenhouse, Lever, Ashby)
+- `mnc` - large multinational product companies (Greenhouse, Ashby, Lever)
+- `service_based` - IT services, consulting, and agencies (Greenhouse, Ashby,
+  SmartRecruiters)
+
+Seeding probes each board once and registers only the ones that respond; existing
+sources are skipped and missing segment metadata is backfilled.
+
+The fastest way to search everything is one call:
+
+```powershell
+curl -X POST http://127.0.0.1:8000/api/v1/jobs/smart-search `
+  -H "Content-Type: application/json" -d "{}"
+```
+
+Smart search:
+
+1. Reads the latest confirmed candidate profile.
+2. Asks Groq to plan 8-15 short search titles from your real skills, projects, and
+   experience (no hard-coded title list). If `GROQ_API_KEY` is not configured and you
+   pass `titles`, it falls back to deterministic title expansion.
+3. Seeds the catalogs for the requested segments (all three by default), verifying
+   each board live.
+4. Discovers matching roles across every enabled source in those segments.
+
+Optional body fields: `titles` (hints), `locations`, `remote_only`, `limit`,
+`segments` (for example `["startup", "mnc"]`), and `seed_sources` (set `false` to
+search already-registered sources only). The response reports the planned titles,
+`query_source` (`groq` or `fallback`), per-segment seed counts, unverified boards, and
+per-source discovery stats. Segment tags never boost match scores; scores stay
+evidence-based.
 
 ## Layout
 
@@ -104,7 +132,7 @@ backend/app/
   database/     SQLAlchemy models, session, repositories
   domain/       Pydantic domain models and pure logic
   ingestion/    Resume text extraction, section splitting, parsing
-  integrations/ Job board adapters (Greenhouse, Lever, Ashby, career pages)
-  services/     File storage, resume upload, profile review, discovery, source seeding, applications
+  integrations/ Job board adapters (Greenhouse, Lever, Ashby, SmartRecruiters), Groq client
+  services/     File storage, resume upload, profile review, discovery, query planning, smart search, source seeding, applications
 backend/tests/  Unit and API tests
 ```
