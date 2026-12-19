@@ -11,6 +11,8 @@ from app.database.repositories.jobs import JobRepository, listing_from_record
 from app.domain.jobs import JobListing, SearchQuery
 from app.domain.matching import MatchResult, match_job
 from app.domain.query_expansion import expand_titles
+from app.domain.resume_document import FactualityError, RenderedResume, render_resume
+from app.domain.tailoring import TailoringResult, build_tailoring
 from app.integrations.job_sources.factory import build_source
 from app.services.discovery import DiscoveryService
 
@@ -67,6 +69,27 @@ def match_stored_job(job_id: int, session: SessionDep) -> MatchResult:
     if profile is None:
         raise HTTPException(status_code=404, detail="no candidate profile yet")
     return match_job(profile, listing_from_record(record))
+
+
+class TailorResponse(BaseModel):
+    tailoring: TailoringResult
+    resume: RenderedResume
+
+
+@router.post("/{job_id}/tailor", response_model=TailorResponse)
+def tailor_job(job_id: int, session: SessionDep) -> TailorResponse:
+    record = JobRepository(session).get(job_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="job not found")
+    profile = CandidateProfileRepository(session).latest()
+    if profile is None:
+        raise HTTPException(status_code=404, detail="no candidate profile yet")
+    tailoring = build_tailoring(profile, listing_from_record(record))
+    try:
+        resume = render_resume(profile, tailoring)
+    except FactualityError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+    return TailorResponse(tailoring=tailoring, resume=resume)
 
 
 @router.post("/discover", response_model=DiscoverResponse)
