@@ -28,6 +28,32 @@ def test_expand_dedupes_overlapping_inputs() -> None:
     assert len(lowered) == len(set(lowered))
 
 
+def test_expand_includes_startup_and_ai_lab_titles() -> None:
+    expanded = expand_titles(["AI Engineer"])
+    lowered = [title.lower() for title in expanded]
+
+    for title in (
+        "member of technical staff",
+        "forward deployed engineer",
+        "research engineer",
+        "applied ai",
+        "ai platform engineer",
+        "software engineer - ai",
+        "ai tooling",
+        "founding engineer",
+        "ai infrastructure",
+    ):
+        assert title in lowered
+
+
+def test_startup_title_expansion_applies_to_machine_learning_queries() -> None:
+    for query in ("ML Engineer", "Machine Learning Engineer", "AI/ML Engineer"):
+        lowered = [title.lower() for title in expand_titles([query])]
+        assert "member of technical staff" in lowered
+        assert "forward deployed engineer" in lowered
+        assert "research engineer" in lowered
+
+
 def test_normalize_title_query() -> None:
     assert normalize_title_query("  Data   Scientist —") == "data scientist"
     assert normalize_title_query("") == ""

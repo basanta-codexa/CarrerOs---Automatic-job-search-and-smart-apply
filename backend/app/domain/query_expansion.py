@@ -5,6 +5,25 @@ are additional title substrings to search for. Tune this list from real
 discovery results instead of generating queries with a model.
 """
 
+# Startup and AI-lab boards use a different vocabulary from big-company
+# boards: "Member of Technical Staff", "Forward Deployed Engineer", and
+# similar titles that rarely contain "AI Engineer" verbatim.
+_STARTUP_AI_TITLES: tuple[str, ...] = (
+    "member of technical staff",
+    "forward deployed engineer",
+    "research engineer",
+    "applied ai",
+    "ai platform engineer",
+    "software engineer - ai",
+    "software engineer, ai",
+    "ai software engineer",
+    "ai tooling",
+    "ml research",
+    "founding engineer",
+    "applied machine learning",
+    "ai infrastructure",
+)
+
 TITLE_EXPANSIONS: dict[str, tuple[str, ...]] = {
     "ai engineer": (
         "machine learning engineer",
@@ -12,6 +31,7 @@ TITLE_EXPANSIONS: dict[str, tuple[str, ...]] = {
         "applied ai engineer",
         "ai/ml engineer",
         "artificial intelligence engineer",
+        *_STARTUP_AI_TITLES,
     ),
     "ai/ml engineer": (
         "machine learning engineer",
@@ -19,12 +39,14 @@ TITLE_EXPANSIONS: dict[str, tuple[str, ...]] = {
         "ai engineer",
         "applied ai engineer",
         "artificial intelligence engineer",
+        *_STARTUP_AI_TITLES,
     ),
     "machine learning engineer": (
         "ml engineer",
         "ai engineer",
         "applied machine learning engineer",
         "junior machine learning engineer",
+        *_STARTUP_AI_TITLES,
     ),
     "data scientist": (
         "junior data scientist",
@@ -40,6 +62,7 @@ TITLE_EXPANSIONS: dict[str, tuple[str, ...]] = {
         "machine learning engineer",
         "ai engineer",
         "applied ml engineer",
+        *_STARTUP_AI_TITLES,
     ),
 }
 
