@@ -27,6 +27,7 @@ class DiscoverRequest(BaseModel):
     remote_only: bool = False
     limit: int = Field(default=50, ge=1, le=500)
     source_names: list[str] | None = None
+    segment: str | None = None
 
 
 class SourceStatsOut(BaseModel):
@@ -49,16 +50,30 @@ class DiscoverResponse(BaseModel):
 
 class StoredJob(JobListing):
     id: int
+    segment: str | None = None
 
 
-def _stored_job(record) -> StoredJob:
+def _source_segments(session: Session) -> dict[str, str | None]:
+    return {
+        record.name: (record.configuration or {}).get("segment")
+        for record in JobSourceRepository(session).list()
+    }
+
+
+def _stored_job(record, segments: dict[str, str | None]) -> StoredJob:
     listing = listing_from_record(record)
-    return StoredJob(id=record.id, **listing.model_dump())
+    return StoredJob(
+        id=record.id, segment=segments.get(record.source), **listing.model_dump()
+    )
 
 
 @router.get("", response_model=list[StoredJob])
-def list_jobs(session: SessionDep) -> list[StoredJob]:
-    return [_stored_job(record) for record in JobRepository(session).list()]
+def list_jobs(session: SessionDep, segment: str | None = None) -> list[StoredJob]:
+    segments = _source_segments(session)
+    jobs = [_stored_job(record, segments) for record in JobRepository(session).list()]
+    if segment is not None:
+        jobs = [job for job in jobs if job.segment == segment]
+    return jobs
 
 
 @router.get("/{job_id}", response_model=StoredJob)
@@ -66,7 +81,7 @@ def get_job(job_id: int, session: SessionDep) -> StoredJob:
     record = JobRepository(session).get(job_id)
     if record is None:
         raise HTTPException(status_code=404, detail="job not found")
-    return _stored_job(record)
+    return _stored_job(record, _source_segments(session))
 
 
 @router.post("/{job_id}/match", response_model=MatchResult)
@@ -115,6 +130,12 @@ def discover_jobs(request: DiscoverRequest, session: SessionDep) -> DiscoverResp
     if request.source_names is not None:
         wanted = set(request.source_names)
         records = [record for record in records if record.name in wanted]
+    if request.segment is not None:
+        records = [
+            record
+            for record in records
+            if (record.configuration or {}).get("segment") == request.segment
+        ]
 
     sources = [
         source for record in records if (source := build_source(record)) is not None

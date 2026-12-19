@@ -6,6 +6,7 @@ from app.api.routes.applications import router as applications_router
 from app.api.routes.jobs import router as jobs_router
 from app.api.routes.profile import router as profile_router
 from app.api.routes.resumes import router as resumes_router
+from app.api.routes.sources import router as sources_router
 from app.config import Settings, get_settings
 from app.database.session import create_db_engine, create_session_factory, init_db
 from app.logging_config import configure_logging
@@ -34,6 +35,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(profile_router, prefix="/api/v1")
     app.include_router(jobs_router, prefix="/api/v1")
     app.include_router(applications_router, prefix="/api/v1")
+    app.include_router(sources_router, prefix="/api/v1")
 
     logger.info("app started environment=%s", settings.environment)
     return app
