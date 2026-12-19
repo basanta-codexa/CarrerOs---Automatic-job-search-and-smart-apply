@@ -21,6 +21,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+postgres = [
+    "psycopg[binary]",
+]
 dev = [
     "pytest",
     "ruff",

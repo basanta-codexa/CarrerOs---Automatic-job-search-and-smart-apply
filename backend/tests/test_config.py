@@ -12,6 +12,12 @@ def _clear_env(monkeypatch) -> None:
         "LOG_LEVEL",
         "DATABASE_URL",
         "STORAGE_PATH",
+        "DB_HOST",
+        "DB_PORT",
+        "DB_NAME",
+        "DB_USER",
+        "DB_PASSWORD",
+        "DB_SSLMODE",
     ):
         monkeypatch.delenv(name, raising=False)
 
@@ -39,6 +45,61 @@ def test_environment_variables_override_defaults(monkeypatch) -> None:
     assert settings.environment == "staging"
     assert settings.log_level == "DEBUG"
     assert settings.database_url == "sqlite+pysqlite:///:memory:"
+
+
+def test_discrete_db_settings_compose_postgres_url(monkeypatch) -> None:
+    _clear_env(monkeypatch)
+    monkeypatch.setenv("DB_HOST", "db.example.com")
+    monkeypatch.setenv("DB_PORT", "6543")
+    monkeypatch.setenv("DB_NAME", "careeros")
+    monkeypatch.setenv("DB_USER", "career_user")
+    monkeypatch.setenv("DB_PASSWORD", "p@ss word/with:chars")
+
+    settings = Settings(_env_file=None)
+
+    assert settings.database_url == (
+        "postgresql+psycopg://career_user:p%40ss+word%2Fwith%3Achars"
+        "@db.example.com:6543/careeros"
+    )
+
+
+def test_db_settings_take_precedence_over_database_url(monkeypatch) -> None:
+    _clear_env(monkeypatch)
+    monkeypatch.setenv("DATABASE_URL", "sqlite+pysqlite:///:memory:")
+    monkeypatch.setenv("DB_HOST", "localhost")
+    monkeypatch.setenv("DB_NAME", "careeros")
+    monkeypatch.setenv("DB_USER", "postgres")
+
+    settings = Settings(_env_file=None)
+
+    assert (
+        settings.database_url == "postgresql+psycopg://postgres@localhost:5432/careeros"
+    )
+
+
+def test_partial_db_settings_do_not_override_database_url(monkeypatch) -> None:
+    _clear_env(monkeypatch)
+    monkeypatch.setenv("DB_HOST", "localhost")
+    monkeypatch.setenv("DB_USER", "postgres")
+
+    settings = Settings(_env_file=None)
+
+    assert settings.database_url == "sqlite+pysqlite:///./storage/careeros.db"
+
+
+def test_db_password_is_secret_and_optional_sslmode_is_appended(monkeypatch) -> None:
+    _clear_env(monkeypatch)
+    monkeypatch.setenv("DB_HOST", "localhost")
+    monkeypatch.setenv("DB_NAME", "careeros")
+    monkeypatch.setenv("DB_USER", "postgres")
+    monkeypatch.setenv("DB_PASSWORD", "hunter2")
+    monkeypatch.setenv("DB_SSLMODE", "require")
+
+    settings = Settings(_env_file=None)
+
+    assert settings.db_password is not None
+    assert "hunter2" not in repr(settings)
+    assert settings.database_url.endswith("?sslmode=require")
 
 
 def test_values_load_from_env_file(tmp_path, monkeypatch) -> None:

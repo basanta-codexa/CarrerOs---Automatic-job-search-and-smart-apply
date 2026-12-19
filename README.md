@@ -18,12 +18,14 @@ python -m venv .venv
 pip install -e "backend[dev]"
 ```
 
-Copy `.env.example` to `.env` if you want to change the defaults.
+Copy `.env.example` to `.env` if you want to change the defaults. SQLite is used by
+default; set `DB_HOST`, `DB_NAME`, and `DB_USER` (plus `DB_PASSWORD` if needed) to use
+Postgres instead, and install the driver with `pip install -e "backend[postgres]"`.
 
 Start the API:
 
 ```powershell
-uvicorn app.main:app --app-dir backend --reload
+uvicorn app.main:create_app --factory --app-dir backend --reload
 ```
 
 The API runs at `http://127.0.0.1:8000`. `GET /health` returns `{"status": "ok"}`.
