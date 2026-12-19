@@ -10,6 +10,11 @@ from app.database.session import (
 from app.domain.jobs import JobListing
 from app.integrations.job_sources.base import JobSourceFetchError
 from app.integrations.job_sources.catalog import (
+    ALL_SEGMENTS,
+    CATALOGS,
+    SEGMENT_ALL,
+    SEGMENT_MNC,
+    SEGMENT_SERVICE_BASED,
     SEGMENT_STARTUP,
     STARTUP_CATALOG,
     CatalogSource,
@@ -72,8 +77,30 @@ def test_startup_catalog_is_valid_and_has_ats_mix() -> None:
 
 def test_catalog_lookup_and_unknown_segment() -> None:
     assert catalog_for("startup") == STARTUP_CATALOG
+    assert catalog_for(SEGMENT_MNC) == CATALOGS[SEGMENT_MNC]
+    assert catalog_for(SEGMENT_SERVICE_BASED) == CATALOGS[SEGMENT_SERVICE_BASED]
     with pytest.raises(ValueError):
         catalog_for("unicorn")
+
+
+def test_all_segments_catalog_is_unique_and_covers_three_segments() -> None:
+    entries = catalog_for(SEGMENT_ALL)
+    names = [entry.name for entry in entries]
+
+    assert len(names) == len(set(names))
+    assert {entry.segment for entry in entries} == set(ALL_SEGMENTS)
+    assert {entry.source_type for entry in entries} == {
+        "ashby",
+        "greenhouse",
+        "lever",
+        "smartrecruiters",
+    }
+    for segment in ALL_SEGMENTS:
+        assert catalog_for(segment) == CATALOGS[segment]
+    for entry in entries:
+        config = entry.configuration()
+        assert config["segment"] == entry.segment
+        assert config["company_name"] == entry.company_name
 
 
 def test_seeding_verifies_and_registers_sources(factory) -> None:
@@ -102,11 +129,47 @@ def test_existing_source_is_skipped_without_probing(factory) -> None:
     builder = RecordingBuilder()
     with session_scope(factory) as session:
         repo = JobSourceRepository(session)
-        repo.add(name="ashby:acme", source_type="ashby")
+        repo.add(
+            name="ashby:acme",
+            source_type="ashby",
+            configuration={"board_name": "acme"},
+        )
         outcomes = seed_catalog(session, [_entry("acme")], builder=builder)
 
     assert outcomes[0].status == SeedStatus.EXISTS
     assert builder.calls == []
+    with session_scope(factory) as session:
+        record = JobSourceRepository(session).get_by_name("ashby:acme")
+        assert record is not None
+        assert record.configuration == {
+            "board_name": "acme",
+            "company_name": "Acme",
+            "segment": "startup",
+        }
+        assert record.terms_note == "test"
+
+
+def test_metadata_backfill_keeps_existing_custom_values(factory) -> None:
+    builder = RecordingBuilder()
+    with session_scope(factory) as session:
+        repo = JobSourceRepository(session)
+        repo.add(
+            name="ashby:acme",
+            source_type="ashby",
+            configuration={
+                "board_name": "acme",
+                "company_name": "Custom Acme",
+                "segment": "custom",
+            },
+        )
+        seed_catalog(session, [_entry("acme")], builder=builder)
+
+    with session_scope(factory) as session:
+        record = JobSourceRepository(session).get_by_name("ashby:acme")
+        assert record is not None
+        assert record.configuration["company_name"] == "Custom Acme"
+        assert record.configuration["segment"] == "custom"
+        assert builder.calls == []
 
 
 def test_failing_board_is_reported_unverified_and_not_registered(factory) -> None:

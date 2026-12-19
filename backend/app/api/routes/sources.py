@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_session
 from app.database.models import JobSourceRecord
 from app.database.repositories.job_sources import JobSourceRepository
-from app.integrations.job_sources.catalog import SEGMENT_STARTUP, catalog_for
+from app.integrations.job_sources.catalog import SEGMENT_ALL, catalog_for
 from app.services.source_seeding import seed_catalog
 
 router = APIRouter(prefix="/job-sources", tags=["job-sources"])
@@ -30,7 +30,7 @@ class JobSourceOut(BaseModel):
 
 
 class SeedRequest(BaseModel):
-    segment: str = Field(default=SEGMENT_STARTUP, min_length=1)
+    segment: str = Field(default=SEGMENT_ALL, min_length=1)
 
 
 class SeedOutcomeOut(BaseModel):

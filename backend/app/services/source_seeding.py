@@ -37,7 +37,9 @@ def seed_catalog(
     repository = JobSourceRepository(session)
     outcomes: list[SeedOutcome] = []
     for entry in entries:
-        if repository.get_by_name(entry.name) is not None:
+        existing = repository.get_by_name(entry.name)
+        if existing is not None:
+            _backfill_metadata(session, existing, entry)
             outcomes.append(
                 SeedOutcome(
                     name=entry.name,
@@ -82,3 +84,21 @@ def seed_catalog(
             )
         )
     return outcomes
+
+
+def _backfill_metadata(session: Session, record, entry: CatalogSource) -> None:
+    """Fill missing catalog metadata on an existing source without probing."""
+    merged = dict(record.configuration or {})
+    changed = False
+    catalog_config = entry.configuration()
+    for key in ("company_name", "segment"):
+        if not merged.get(key) and catalog_config.get(key):
+            merged[key] = catalog_config[key]
+            changed = True
+    if changed:
+        record.configuration = merged
+    if not record.terms_note and entry.terms_note:
+        record.terms_note = entry.terms_note
+        changed = True
+    if changed:
+        session.flush()

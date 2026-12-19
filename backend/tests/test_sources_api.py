@@ -5,7 +5,12 @@ from app.config import Settings
 from app.database.repositories.job_sources import JobSourceRepository
 from app.database.session import session_scope
 from app.domain.jobs import JobListing
-from app.integrations.job_sources.catalog import STARTUP_CATALOG
+from app.integrations.job_sources.catalog import (
+    ALL_SEGMENTS,
+    SEGMENT_ALL,
+    STARTUP_CATALOG,
+    catalog_for,
+)
 from app.main import create_app
 from app.services.source_verification import SourceVerificationResult
 
@@ -74,13 +79,39 @@ def test_seed_registers_verified_catalog_sources(tmp_path, fake_probe) -> None:
         assert record.configuration["company_name"] == "Supabase"
 
 
+def test_default_seed_registers_all_catalog_segments(tmp_path, fake_probe) -> None:
+    app = _app(tmp_path)
+    client = TestClient(app)
+
+    response = client.post("/api/v1/job-sources/seed", json={})
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["segment"] == SEGMENT_ALL
+    assert body["registered"] == len(catalog_for(SEGMENT_ALL))
+    assert body["unverified"] == 0
+    listed = client.get("/api/v1/job-sources").json()
+    assert {source["segment"] for source in listed} == set(ALL_SEGMENTS)
+    assert len(listed) == len(catalog_for(SEGMENT_ALL))
+    with session_scope(app.state.session_factory) as session:
+        repo = JobSourceRepository(session)
+        endava = repo.get_by_name("smartrecruiters:endava")
+        assert endava is not None
+        assert endava.configuration["company"] == "endava"
+        assert endava.configuration["segment"] == "service_based"
+        notion = repo.get_by_name("ashby:notion")
+        assert notion is not None
+        assert notion.configuration["segment"] == "mnc"
+
+
 def test_reseeding_skips_existing_sources(tmp_path, fake_probe) -> None:
     client = TestClient(_app(tmp_path))
-    client.post("/api/v1/job-sources/seed", json={})
+    first = client.post("/api/v1/job-sources/seed", json={}).json()
     calls_before = len(fake_probe)
 
     second = client.post("/api/v1/job-sources/seed", json={"segment": "startup"})
 
+    assert first["registered"] == len(catalog_for(SEGMENT_ALL))
     assert second.status_code == 200
     body = second.json()
     assert body["registered"] == 0
@@ -105,7 +136,7 @@ def test_unverified_sources_are_reported_not_registered(tmp_path, monkeypatch) -
     body = client.post("/api/v1/job-sources/seed", json={}).json()
 
     assert body["unverified"] == 1
-    assert body["registered"] == len(STARTUP_CATALOG) - 1
+    assert body["registered"] == len(catalog_for(SEGMENT_ALL)) - 1
     failed = [o for o in body["outcomes"] if o["status"] == "unverified"]
     assert failed == [
         {
